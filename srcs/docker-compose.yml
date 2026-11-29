@@ -1,0 +1,62 @@
+services: # the services (containers) that are part of the application
+  mariadb:
+    image: mariadb:1.0
+    build:
+      context: ./requirements/mariadb # path to build directory (Dockerfile)
+    networks:
+      - inception-network
+    env_file:
+      - .env
+    volumes: # it links named volumes (mariadb_data) to the data folder inside the container
+      - mariadb_data:/var/lib/mysql
+    secrets: # provide the service with these secrets, so they appear in /run/secrets/db_password
+      - db_password
+      - db_root_password
+    restart: always # restart container automatically if it stops
+  wordpress:
+    image: wordpress:1.0
+    build:
+      context: ./requirements/wordpress
+    depends_on:
+      - mariadb
+    networks:
+      - inception-network
+    env_file:
+      - .env
+    volumes:
+      - wordpress_data:/var/www/html
+    secrets:
+      - db_password
+      - wp_admin_password
+      - wp_user_password
+    restart: always
+
+volumes:
+  mariadb_data:
+  # bind mount options
+  ## use a local driver with driver_opts that will help of create a named bind mount
+  ## this pattern gives a Compose volume a stable name while mapping it to a specific host path
+    driver: local # default driver, used to manage the volumes in local host
+    driver_opts: # configuration that specifies how docker should handle with volumes
+      type: none # type of filesystem
+      o: bind # o: options # ro: read only # rw: read and write # auto: rw
+      device: /home/syasin/data/mariadb/
+  wordpress_data:
+    driver: local
+    driver_opts: # configuration that specifies how docker should handle with volumes
+      type: none # type of filesystem
+      o: bind # o: options # ro: read only # rw: read and write # auto: rw
+      device: /home/syasin/data/wordpress
+
+secrets:
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  db_password:
+    file: ../secrets/db_password.txt
+  wp_admin_password:
+    file: ../secrets/wp_admin_password.txt
+  wp_user_password:
+    file: ../secrets/wp_user_password.txt
+networks:
+  inception-network:
+    driver: bridge # user defined bridge network

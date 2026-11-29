@@ -1,0 +1,16 @@
+# server option group is mysqld
+# [mysqld] options read by mysqld, including both MariaDB Server and MySQL server.
+# option group mean: Options listed under a group only apply when u run the specific program. Here MariaDB server reads this option list
+# settings under [mysqld] affect only the database server
+[mariadb]
+
+# defines which operating system user account the MariaDB server process (mariadb) runs as after starting up.
+user = mysql
+
+# defines the absolute path to the dir where MariaDB stores its physical database files.
+datadir = /var/lib/mysql
+
+# specifies the path to the Unix socket file used for local connections
+socket = /run/mysqld/mysqld.sock
+port = 3306
+bind-address = 0.0.0.0
