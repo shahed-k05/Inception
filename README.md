@@ -1,129 +1,777 @@
-<h2>Description</h2>
-This activity consists of having you set up a small infrastructure composed of different services under specific rules. The whole project done in a virtual machine.
+# Inception
 
-<h3>Docker</h3>
-open source standalone app which works as an engine used to run containerized apps.<br>
+*This activity has been created as part of the 42 curriculum by syasin.*
 
-<h4>The project architecture:</h4>
+## Description
+
+This project consists of setting up a small infrastructure composed of different services under specific rules. The whole infrastructure runs inside a virtual machine using Docker Compose.
+
+The project is composed of three main services:
 
 ```text
-     Browser
-        ↓
-      NGINX
-        ↓
- WordPress + PHP-FPM
-        ↓
-     MariaDB
+                         Browser
+                            |
+                       HTTPS :443
+                            |
+                            v
+                       +---------+
+                       |  NGINX  |
+                       +---------+
+                            |
+                         FastCGI
+                            |
+                            v
+                  +-------------------+
+                  | WordPress + PHP-FPM|
+                  +-------------------+
+                            |
+                        SQL queries
+                            |
+                            v
+                       +---------+
+                       | MariaDB |
+                       +---------+
 ```
 
-### Docker Architecture
+NGINX is the only entry point into the infrastructure. WordPress/PHP-FPM and MariaDB are not directly exposed to the host.
 
-Docker uses a client-server architecture made up of a client, a daemon, images, containers, and registries.
+---
 
-### Core Concepts
+# Docker
 
-### Image
-A read-only template with instructions for creating a Docker container. You can build an image based on another image, such as Ubuntu or SQL Server.
+Docker is an open-source platform used to build, run, and manage containerized applications.
 
-### Container
-A runnable instance of an image. You can create, start, stop, move, or delete a container using the Docker API or CLI.
+## Docker Architecture
 
-### Containers vs Virtual Machines
+Docker uses a client-server architecture made up of:
 
-Like VMs, containers are cost-effectively scalable, operate in isolation, and easy to dispose of. The additional abstraction layer at the OS-level, however, adds more benefits. These are:
+- Docker Client
+- Docker Daemon
+- Images
+- Containers
+- Registries
 
-* Better Developer Productivity: Containers are easier and quicker to deploy, provision, and restart than VMs. As such, they are a better option for using CI (continuous integration) and CD (continuous delivery) pipelines. They are also a better pick for Agile- and DevOps-based processes.
+### Docker Client
 
-* More Lightweight: Containers only include the processes and their concerned dependencies. On the other hand, VMs have an additional OS instance. Therefore, for the same application process, a container is lighter than that of its virtual machine counterpart.
+The Docker CLI is the main way users interact with Docker.
 
-* Superior Resource Utilization: Like VMs, containers allow running multiple copies of an application process on the same hardware many times. They, however, are more resource-efficient.
+For example:
 
-#### Registry
-A service that stores Docker images.
-- **Docker Hub** is a public registry that anyone can use, and Docker looks for images there by default.
-- You can also run your own private registry.
+```bash
+docker run
+docker build
+docker ps
+```
 
-#### Client
-The primary way users interact with Docker. When you run a command such as `docker run`, the client sends it to `dockerd`, which carries it out. The `docker` command uses the Docker API.
+The client sends requests to the Docker daemon through the Docker API.
 
-#### Docker Daemon (`dockerd`)
-Listens for Docker API requests and manages Docker objects such as images, containers, networks, and volumes.
+### Docker Daemon
 
-### How the Pieces Fit Together
+The Docker daemon (`dockerd`) is the background process responsible for managing Docker objects such as:
+
+- Containers
+- Images
+- Networks
+- Volumes
+
+### Docker Image
+
+A Docker image is a read-only template used to create containers.
+
+An image contains the application and the dependencies required to run it.
+
+### Docker Container
+
+A container is a runnable instance of an image.
+
+Containers can be:
+
+- Created
+- Started
+- Stopped
+- Restarted
+- Removed
+
+### Registry
+
+A registry is a service that stores Docker images.
+
+Docker Hub is a public registry commonly used to store and distribute images.
+
+### How the main Docker commands fit together
 
 | Command | What happens |
 |---|---|
-| `docker build` | The client tells the daemon to build an image from instructions (e.g. a Dockerfile) |
-| `docker pull` | The daemon downloads an image from a registry (e.g. Docker Hub) |
-| `docker run` | The daemon creates and starts a container from an image (pulling it first if it isn't available locally) |
+| `docker build` | Builds an image from a Dockerfile |
+| `docker pull` | Downloads an image from a registry |
+| `docker run` | Creates and starts a container from an image |
 
-## Architecture Diagram (Flow)
+---
 
-Client → Docker Daemon (inside `DOCKER_HOST`) → manages Images & Containers ↔ Registry
-## Nginx
+# Containers vs Virtual Machines
 
-**What is nginx?**<br>
-NGINX is an open-source web server software known for its high performance and low resource usage.<br>
-It excels in serving static content and is widely used as a load balancer and as a reverse proxy.<br>
-NGINX is compatible with various operating systems and transcends the traditional role of a mere web server.
+Containers and virtual machines both provide isolation, but they work differently.
 
+| | Virtual Machine | Docker Container |
+|---|---|---|
+| Isolation | Full hardware virtualization | Process-level isolation |
+| Kernel | Has its own kernel | Shares the host kernel |
+| Size | Usually larger | Usually smaller |
+| Startup | Slower | Faster |
+| Resource usage | Higher | Lower |
+
+In this project, the whole infrastructure runs inside one VM, as required by the subject. Docker is then used inside that VM to run the individual services.
+
+---
+
+# NGINX
+
+## What is NGINX?
+
+NGINX is an open-source web server known for high performance and low resource usage.
+
+It can:
+
+- Serve static files
+- Act as a reverse proxy
+- Handle HTTPS/TLS
+- Forward application requests to backend services
+
+## Web Server vs Reverse Proxy
+
+A web server directly handles HTTP requests and serves content.
+
+A reverse proxy sits in front of backend services and forwards requests to the appropriate internal service.
+
+In this project, NGINX performs both roles.
+
+## Can NGINX execute PHP?
+
+No.
+
+NGINX does not execute PHP code itself.
+
+Instead, NGINX forwards PHP requests to PHP-FPM using FastCGI.
+
+```text
+Browser
+   |
+   | HTTPS :443
+   v
+ NGINX
+   |
+   | FastCGI
+   v
+PHP-FPM + WordPress
+   |
+   | SQL
+   v
+MariaDB
 ```
-                  Browser
-                     |
-                     | HTTPS (Port 443)
-                     v
-              +-------------+
-              |    NGINX    |
-              | Web Server  |
-              +-------------+
-                     |
-                     | FastCGI
-                     v
-              +-------------+
-              |  PHP-FPM    |
-              |  WordPress  |
-              +-------------+
-                     |
-                     | SQL Queries
-                     v
-              +-------------+
-              |   MariaDB   |
-              |  Database   |
-              +-------------+
-```
-**What is the difference between web server and reverse proxy?**
 
- web server directly processes HTTP requests and delivers web pages or content to clients,<br>
- while a reverse proxy sits in front of backend servers, intercepts client requests, and forwards them to the appropriate internal server.
+---
 
-**Can NGINX execute PHP code?**
+# Why NGINX instead of Apache?
 
-No. NGINX does not execute PHP code itself. It can pass PHP requests to PHP-FPM using FastCGI.
-
-### Design choice: NGINX vs Apache
-
-Both NGINX and Apache are web servers, but they differ in how they work.
-We chose NGINX for this project.
+Both NGINX and Apache are web servers, but they have different architectures.
 
 | | Apache | NGINX |
 |---|---|---|
-| Request handling | Process/thread-based (a worker per connection in classic setups) | Event-driven (a few workers handle thousands of connections) |
-| Memory under load | Higher | Lower |
-| PHP handling | Can run PHP inside the server (`mod_php`) | Cannot run PHP; forwards requests to php-fpm via FastCGI |
-| Per-directory config | Supported (`.htaccess`) | Not supported; central config files only |
-| Typical strengths | Flexibility, large module ecosystem | Performance, reverse proxy, TLS termination |
+| Request handling | Process/thread based | Event driven |
+| Memory usage | Generally higher under load | Generally lower |
+| PHP handling | Can use `mod_php` | Uses PHP-FPM/FastCGI |
+| Configuration | Supports `.htaccess` | Central configuration |
+| Typical strengths | Flexibility and modules | Performance, reverse proxy, TLS |
 
-**Why NGINX fits this project:**
-- It matches the "one service per container" rule: NGINX only serves and
-  proxies, while WordPress + php-fpm run in their own container
-  (communicating over port 9000).
-- It is lightweight, which suits containers.
-- It works well as the single entry point of the infrastructure,
-  handling TLSv1.2/TLSv1.3 on port 443.
-<h2>Resources</h2>
+NGINX fits this project because:
 
-* https://youtube.com/playlist?list=PLX1bW_GeBRhDkTf_jbdvBbkHs2LCWVeXZ&si=UwRUTUamTK8M9kSV Docker for beginners
+- It works well with the one-service-per-container architecture.
+- It is lightweight.
+- It can act as the single entry point.
+- It handles TLS on port 443.
+- It forwards PHP requests to the separate WordPress/PHP-FPM container.
 
-* https://www.hostinger.com/tutorials/what-is-nginx/ What is nginx?
+---
 
-* https://medium.com/@ngza5tqf/mariadb-docker-setup-running-mariadb-in-docker-containers-complete-guide-998d3d7b1547 MariaDB Docker setup
+# Docker Images and Dockerfiles
+
+## Dockerfile
+
+A Dockerfile is a text file containing instructions used to build a Docker image.
+
+It can define:
+
+- The base image
+- Packages to install
+- Files to copy
+- Configuration
+- Environment
+- The command used to start the service
+
+Each service in this project has its own Dockerfile.
+
+The images are built from:
+
+```text
+debian:bookworm
+```
+
+No ready-made application images are used for NGINX, WordPress, or MariaDB.
+
+The `latest` tag is not used.
+
+Images are tagged with version `1.0`.
+
+---
+
+# Docker Image Layers
+
+Docker images are built from layers.
+
+Instructions such as:
+
+```dockerfile
+RUN
+COPY
+ADD
+```
+
+normally create filesystem layers.
+
+Docker can reuse unchanged layers during a build, which improves build performance.
+
+For example:
+
+```bash
+docker history mariadb:1.0
+docker image inspect mariadb:1.0
+```
+
+These commands can be used to inspect an image and its build history.
+
+Keeping related installation and cleanup operations in the same `RUN` instruction can also help avoid unnecessary data remaining in previous layers.
+
+---
+
+# Docker Compose
+
+## What is Docker Compose?
+
+Docker Compose is a tool used to define and manage multi-container applications.
+
+Instead of configuring every container separately, services can be defined in one YAML file:
+
+```text
+srcs/docker-compose.yml
+```
+
+In this project, Docker Compose manages:
+
+- NGINX
+- WordPress/PHP-FPM
+- MariaDB
+- The Docker network
+- Persistent volumes
+- Service configuration
+- Startup dependencies
+
+## Main Compose concepts
+
+| Option | Purpose |
+|---|---|
+| `services` | Defines the application services |
+| `build` | Defines how an image is built |
+| `image` | Defines the image name |
+| `ports` | Publishes container ports |
+| `volumes` | Provides persistent storage |
+| `networks` | Defines service communication |
+| `depends_on` | Defines service dependencies |
+| `secrets` | Provides confidential data to containers |
+
+### Docker Compose vs Docker Engine
+
+**Docker Engine** is responsible for creating and managing Docker objects.
+
+**Docker Compose** is used to define and manage multiple related services as one application.
+
+---
+
+# Docker Services and Swarm
+
+Docker services can be used to manage and scale containers across multiple Docker daemons.
+
+A group of Docker daemons working together can form a Docker Swarm.
+
+Docker Swarm is not required for this project, but it is useful to understand the difference between:
+
+```text
+Docker Engine
+├── Docker CLI
+├── Docker API
+├── Docker Daemon
+│   └── Containers
+└── Docker Swarm
+```
+
+---
+
+# PID 1 and `exec`
+
+A container should have its main application running as PID 1.
+
+When Docker stops a container, it sends a termination signal to PID 1.
+
+If a shell remains PID 1 while the actual application runs as its child, signal handling may not behave as expected.
+
+For example:
+
+```dockerfile
+CMD ["sh", "-c", "mariadbd"]
+```
+
+Here, the shell can become PID 1.
+
+Using:
+
+```sh
+exec mariadbd
+```
+
+replaces the shell process with MariaDB.
+
+As a result:
+
+- `mariadbd` becomes PID 1.
+- Docker sends signals directly to MariaDB.
+- MariaDB can shut down gracefully.
+
+The same principle is used for the other services.
+
+The project does not use hacks such as:
+
+```text
+tail -f
+sleep infinity
+while true
+```
+
+to keep containers running.
+
+---
+
+# MariaDB
+
+## MariaDB vs MySQL
+
+MariaDB is a fork of MySQL.
+
+Both are relational database management systems and use SQL.
+
+MariaDB is used in this project as the database backend for WordPress.
+
+## Why remove `/var/lib/mysql` during the image build?
+
+Installing `mariadb-server` on Debian can initialize the MariaDB data directory during image creation.
+
+The project's initialization script needs to control the first initialization itself.
+
+Therefore, the pre-created database files are removed during the image build.
+
+This ensures that:
+
+- The image does not contain database state.
+- The initialization script can detect a fresh data directory.
+- The WordPress database and users are created using the project's configuration.
+- Actual database data is stored in the persistent volume.
+
+The database data therefore lives in the volume rather than inside the image.
+
+---
+
+# PHP Extensions
+
+PHP uses a modular architecture.
+
+The PHP core provides the basic runtime, while extensions add functionality such as:
+
+- Database connectivity
+- Image processing
+- Encryption
+- XML support
+- Multibyte string handling
+
+The WordPress container installs the extensions required by WordPress and its dependencies.
+
+Keeping functionality in separate extensions makes the PHP runtime modular.
+
+---
+
+# WP-CLI
+
+WP-CLI is the command-line interface for WordPress.
+
+It allows WordPress administration and configuration through terminal commands instead of relying only on the web dashboard.
+
+In this project, WP-CLI is used during the WordPress initialization process to:
+
+- Download WordPress
+- Create the WordPress configuration
+- Install WordPress
+- Create WordPress users
+- Configure the site
+
+---
+
+# Project Architecture
+
+The complete infrastructure runs inside a virtual machine using Docker Compose.
+
+Each service has its own container and Dockerfile.
+
+| Service | Role | Port |
+|---|---|---|
+| `nginx` | Only entry point, TLS termination, static files and FastCGI forwarding | `443` published |
+| `wordpress` | WordPress + PHP-FPM | `9000` internal |
+| `mariadb` | WordPress database | `3306` internal |
+
+Only NGINX exposes a port to the host.
+
+```text
+                         Host / Browser
+                              |
+                         HTTPS :443
+                              |
+                              v
+                       +--------------+
+                       |    NGINX     |
+                       |   TLS 1.2/1.3|
+                       +--------------+
+                              |
+                         FastCGI :9000
+                              |
+                              v
+                   +---------------------+
+                   | WordPress + PHP-FPM |
+                   +---------------------+
+                              |
+                           SQL :3306
+                              |
+                              v
+                       +--------------+
+                       |   MariaDB    |
+                       +--------------+
+```
+
+---
+
+# Main Design Choices
+
+## One service per container
+
+Each service has its own container:
+
+```text
+NGINX
+WordPress/PHP-FPM
+MariaDB
+```
+
+Each main daemon runs in the foreground as PID 1.
+
+Examples:
+
+```text
+exec mariadbd
+exec php-fpm8.2 -F
+nginx -g "daemon off;"
+```
+
+## Restart policy
+
+The services use:
+
+```yaml
+restart: always
+```
+
+This allows containers to restart automatically if the service stops unexpectedly.
+
+## MariaDB initialization
+
+MariaDB initialization happens only when the database has not already been initialized.
+
+The initialization process:
+
+1. Detects a fresh data directory.
+2. Starts a temporary MariaDB server with networking disabled.
+3. Creates the database and users.
+4. Performs the required configuration.
+5. Stops the temporary server.
+6. Starts the final MariaDB process as PID 1.
+
+## WordPress initialization
+
+WordPress installation is designed to be idempotent.
+
+The initialization script checks whether `wp-config.php` already exists.
+
+If it does not exist:
+
+1. It waits for MariaDB.
+2. It checks the database credentials.
+3. It downloads WordPress.
+4. It creates the WordPress configuration.
+5. It installs WordPress.
+6. It creates the required WordPress users.
+
+If `wp-config.php` already exists, the installation is not repeated.
+
+## WordPress users
+
+The project creates two WordPress users:
+
+- An administrator
+- An author
+
+The administrator username does not contain `admin` or `administrator`, as required by the subject.
+
+## NGINX TLS
+
+NGINX is the only entry point.
+
+The project uses:
+
+```text
+TLSv1.2
+TLSv1.3
+```
+
+on:
+
+```text
+443
+```
+
+The certificate is self-signed, so a browser may display a certificate warning.
+
+The project domain is:
+
+```text
+syasin.42.fr
+```
+
+and is mapped locally through `/etc/hosts`.
+
+## Secrets
+
+Confidential information such as passwords is stored using Docker secrets.
+
+Secrets are mounted inside containers under:
+
+```text
+/run/secrets/
+```
+
+The `.env` file contains non-confidential configuration values.
+
+---
+
+# Virtual Machines vs Docker in This Project
+
+The project uses both technologies, but at different levels:
+
+```text
+Physical / Host Machine
+        |
+        v
+Virtual Machine
+        |
+        v
+Docker Engine
+        |
+        +----------------+
+        |                |
+     NGINX          WordPress/PHP-FPM
+        |                |
+        +------+---------+
+               |
+            MariaDB
+```
+
+The VM provides the required isolated environment for the project.
+
+Docker provides process isolation for the individual services.
+
+---
+
+# Secrets vs Environment Variables
+
+| | Environment Variables | Docker Secrets |
+|---|---|---|
+| Purpose | Configuration | Confidential information |
+| Example | Domain, database name | Password |
+| In this project | `.env` | `/run/secrets/` |
+| Sensitive | No | Yes |
+
+The project uses `.env` for non-confidential values and Docker secrets for passwords.
+
+---
+
+# Docker Network vs Host Network
+
+The project uses a user-defined Docker bridge network.
+
+Containers communicate using service names such as:
+
+```text
+mariadb
+wordpress
+```
+
+For example:
+
+```text
+NGINX
+  |
+  | wordpress:9000
+  v
+WordPress
+
+WordPress
+  |
+  | mariadb:3306
+  v
+MariaDB
+```
+
+Host networking is not used.
+
+Only NGINX publishes port `443`.
+
+---
+
+# Docker Named Volumes
+
+The project uses two named volumes:
+
+```text
+mariadb_data
+wordpress_data
+```
+
+They provide persistent storage.
+
+The data is stored on the host under:
+
+```text
+/home/syasin/data/mariadb
+/home/syasin/data/wordpress
+```
+
+The volumes are Docker named volumes using the local driver with `driver_opts`.
+
+This allows the project to keep persistent data while still using Docker-managed named volumes.
+
+### Persistence
+
+Removing a container does not remove the persistent application data.
+
+For example:
+
+```bash
+make down
+```
+
+stops and removes the containers while keeping the host data.
+
+---
+
+# Project Structure
+
+```text
+.
+├── Makefile
+├── README.md
+├── USER_DOC.md
+├── DEV_DOC.md
+├── secrets/
+│   ├── db_password.txt
+│   ├── db_root_password.txt
+│   ├── wp_admin_password.txt
+│   └── wp_user_password.txt
+└── srcs/
+    ├── docker-compose.yml
+    ├── .env
+    └── requirements/
+        ├── mariadb/
+        │   ├── Dockerfile
+        │   ├── conf/
+        │   │   └── 50-server.cnf
+        │   └── tools/
+        │       └── init.sh
+        ├── wordpress/
+        │   ├── Dockerfile
+        │   ├── conf/
+        │   │   └── www.conf
+        │   └── tools/
+        │       └── init.sh
+        └── nginx/
+            ├── Dockerfile
+            └── conf/
+                └── nginx.conf
+```
+
+---
+
+# Documentation
+
+This project contains two additional documentation files:
+
+### USER_DOC.md
+
+Explains how an end user or administrator can:
+
+- Understand the services
+- Start and stop the project
+- Access the website
+- Access the WordPress administration panel
+- Locate credentials
+- Check service status
+
+### DEV_DOC.md
+
+Contains technical information for developers, including:
+
+- Environment setup
+- Configuration
+- Secrets
+- Building
+- Running
+- Docker Compose commands
+- Container management
+- Volume management
+- Persistence
+- Debugging
+
+---
+
+# Resources
+
+The project documentation was developed using Docker, NGINX, MariaDB, WordPress, PHP-FPM and WP-CLI documentation and learning resources.
+
+---
+
+# Use of AI
+
+AI was used as a learning and documentation assistant for:
+
+- Understanding Docker concepts
+- Understanding PID 1 and `exec`
+- Understanding foreground vs daemon mode
+- Understanding TLS and self-signed certificates
+- Understanding FastCGI
+- Understanding NGINX configuration
+- Understanding Docker secrets and environment variables
+- Structuring and reviewing documentation
+
+The project implementation and configuration were tested and adapted by the project author.

@@ -3,20 +3,20 @@
 set -e
 MYSQL_PASS=$(cat /run/secrets/db_password)
 
-
-for i in $(seq 1 30); do # 60 seconds time limit to wait MariaDB
-    if mariadb -h mariadb -u "$MYSQL_USER" -p"$MYSQL_PASS" -e "SELECT 1;" >/dev/null 2>&1; then
-        echo "MariaDB is ready! Proceeding with Wordpress setup..."
-        break
-    # else
-    #     sleep 2
-    fi
-    if [ "$i" -eq 30 ]; then
-        echo "Error: Could not connect to MariaDB after 30 attempts."
-        exit 1
-    fi
-done
-
+# mariadb-admin ping runs without cerdentials, so it connects as root with no pass
+# the server rejects the login ("Access denied" in the logs) but it still replies
+# and ping treats any repky as "server is alive" (exit code 0)
+if ! mariadb-admin ping -h mariadb --wait=30 --silent; then
+    echo "Error: Could not connect to MariaDB." >&2
+    exit 1
+fi
+echo "MariaDB server is up. checking the database..."
+if ! mariadb -h mariadb -u "$MYSQL_USER" -p"$MYSQL_PASS" -e "SELECT 1;" >/dev/null 2>&1; then
+# the server is up, so a failure here means the user, pass or database is wrong
+    echo "Error: MariaDB is running but the database information are wrong." >&2
+    exit 1
+fi
+echo "MariaDB is ready! Proceeding with Wordpress setup..."
 # wp-config.php is the primary core configuration file for a WordPress website
 echo "Check for the core configuration file for a wordpress website..."
 if [ ! -f /var/www/html/wp-config.php ]; then
@@ -25,7 +25,7 @@ if [ ! -f /var/www/html/wp-config.php ]; then
     echo "Installing WordPress..."
 
     # download the wordpress core files into the current dir (/var/www/html)
-    # --allow-root: WP-CLI refuses to run as root by default, so the contianer runs this script as root.
+    # --allow-root: WP-CLI refuses to run as root by default, and the contianer runs this script as root.
     wp core download --allow-root
 
     # generate wp-config.php, which holds the database connection settings

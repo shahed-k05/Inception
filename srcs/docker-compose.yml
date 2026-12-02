@@ -30,6 +30,23 @@ services: # the services (containers) that are part of the application
       - wp_admin_password
       - wp_user_password
     restart: always
+  nginx:
+    image: nginx:1.0
+    build:
+      context: ./requirements/nginx
+    depends_on:
+      - wordpress
+    networks:
+      - inception-network
+    volumes:
+      - wordpress_data:/var/www/html
+    ports:
+      - "443:443"
+    restart: always
+
+
+
+
 
 volumes:
   mariadb_data:
