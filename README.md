@@ -1,7 +1,5 @@
 # Inception
 
-*This activity has been created as part of the 42 curriculum by syasin.*
-
 ## Description
 
 This project consists of setting up a small infrastructure composed of different services under specific rules. The whole infrastructure runs inside a virtual machine using Docker Compose.
