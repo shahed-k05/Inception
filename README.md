@@ -21,9 +21,9 @@ The project is composed of three main services:
                          FastCGI
                             |
                             v
-                  +-------------------+
-                  | WordPress + PHP-FPM|
-                  +-------------------+
+                +---------------------+
+                | WordPress + PHP-FPM |
+                +---------------------+
                             |
                         SQL queries
                             |
@@ -444,7 +444,7 @@ Only NGINX exposes a port to the host.
                               v
                        +--------------+
                        |    NGINX     |
-                       |   TLS 1.2/1.3|
+                       | TLS 1.2/1.3  |
                        +--------------+
                               |
                          FastCGI :9000
@@ -610,6 +610,8 @@ Docker provides process isolation for the individual services.
 |---|---|---|
 | Purpose | Configuration | Confidential information |
 | Example | Domain, database name | Password |
+| Where they live | Container environment (visible with `docker inspect`) | Files mounted at `/run/secrets/<name>` |
+| Risk of leaking | Higher (logs, inspect output, child processes) | Lower (only read by the process that opens the file) |
 | In this project | `.env` | `/run/secrets/` |
 | Sensitive | No | Yes |
 
@@ -648,9 +650,16 @@ Host networking is not used.
 
 Only NGINX publishes port `443`.
 
+| | Docker bridge network | Host network |
+|---|---|---|
+| Isolation | Own network namespace and private IPs | Shares the host network stack |
+| Name resolution | Built-in DNS by service name | None, host addresses are used |
+| Exposure | Only published ports are reachable | Every port opened by the service is on the host |
+| In this project | `inception-network` | Forbidden by the subject (`network: host`, `links`, `--link`) |
+
 ---
 
-# Docker Named Volumes
+# Docker Volumes vs Bind Mounts
 
 The project uses two named volumes:
 
@@ -671,6 +680,12 @@ The data is stored on the host under:
 The volumes are Docker named volumes using the local driver with `driver_opts`.
 
 This allows the project to keep persistent data while still using Docker-managed named volumes.
+
+| | Docker named volume | Bind mount |
+|---|---|---|
+| Managed by | Docker (name, `docker volume` commands) | The user, any host path is mapped directly |
+| Portability | Independent from the host layout | Depends on the host path existing |
+| In this project | `mariadb_data`, `wordpress_data` | Not allowed for these two storages |
 
 ### Persistence
 
@@ -705,21 +720,75 @@ stops and removes the containers while keeping the host data.
     └── requirements/
         ├── mariadb/
         │   ├── Dockerfile
+        │   ├── .dockerignore
         │   ├── conf/
         │   │   └── 50-server.cnf
         │   └── tools/
         │       └── init.sh
         ├── wordpress/
         │   ├── Dockerfile
+        │   ├── .dockerignore
         │   ├── conf/
         │   │   └── www.conf
         │   └── tools/
         │       └── init.sh
         └── nginx/
             ├── Dockerfile
+            ├── .dockerignore
             └── conf/
                 └── nginx.conf
 ```
+
+---
+
+# Instructions
+
+## Prerequisites
+
+- A virtual machine with Docker Engine and the Docker Compose plugin
+- `make` and `sudo`
+
+## Configuration
+
+1. Add the domain to the hosts file:
+```bash
+echo "127.0.0.1 syasin.42.fr" | sudo tee -a /etc/hosts
+```
+2. Create the secret files in `secrets/` (one password per file, ignored by git):
+```text
+secrets/db_password.txt
+secrets/db_root_password.txt
+secrets/wp_admin_password.txt
+secrets/wp_user_password.txt
+```
+3. Check `srcs/.env` (domain, database name, user names, valid e-mail addresses).
+
+## Run
+
+```bash
+make          # create the data folders, build the images and start everything
+make down     # stop and remove containers and network (data is kept)
+make stop     # stop containers without removing them
+make start    # start stopped containers again
+make clean    # down -v (data on the host is kept)
+make fclean   # remove everything: containers, host data and images
+make re       # fclean + make
+```
+
+## Access
+
+- Website: `https://syasin.42.fr` (the browser warns about the certificate because it is self-signed)
+- Administration panel: `https://syasin.42.fr/wp-admin`
+
+## Quick checks
+
+```bash
+docker compose -f srcs/docker-compose.yml ps
+curl -k -I https://syasin.42.fr
+openssl s_client -connect syasin.42.fr:443 -tls1_2 </dev/null    # works
+```
+
+More details: see `USER_DOC.md` and `DEV_DOC.md`.
 
 ---
 
@@ -757,7 +826,11 @@ Contains technical information for developers, including:
 
 # Resources
 
-The project documentation was developed using Docker, NGINX, MariaDB, WordPress, PHP-FPM and WP-CLI documentation and learning resources.
+- [Docker for beginners (YouTube playlist)](https://youtube.com/playlist?list=PLX1bW_GeBRhDkTf_jbdvBbkHs2LCWVeXZ&si=UwRUTUamTK8M9kSV)
+- [What is NGINX? (Hostinger)](https://www.hostinger.com/tutorials/what-is-nginx/)
+- [MariaDB Docker setup (Medium)](https://medium.com/@ngza5tqf/mariadb-docker-setup-running-mariadb-in-docker-containers-complete-guide-998d3d7b1547)
+- [Docker glossary, main concepts](https://docs.docker.com/reference/glossary)
+- [WP-CLI beginner's guide](https://make.wordpress.org/cli/handbook/guides/beginners-guide/#basic-terminal-navigation)
 
 ---
 
@@ -773,5 +846,3 @@ AI was used as a learning and documentation assistant for:
 - Understanding NGINX configuration
 - Understanding Docker secrets and environment variables
 - Structuring and reviewing documentation
-
-The project implementation and configuration were tested and adapted by the project author.
