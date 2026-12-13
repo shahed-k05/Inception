@@ -832,6 +832,15 @@ Contains technical information for developers, including:
 
 ---
 
+## 📝 My Medium Article
+I wrote a Medium article covering the architecture,
+implementation, and concepts I learned while building
+this Docker-based infrastructure.
+- [Building a Containerized Web Infrastructure with Docker: NGINX, WordPress & MariaDB](https://medium.com/@yassinshahed12/building-a-containerized-web-infrastructure-with-docker-nginx-wordpress-mariadb-30db7a2d169d?sharedUserId=yassinshahed12)
+
+
+---
+
 # Use of AI
 
 AI was used as a learning and documentation assistant for:
