@@ -312,7 +312,14 @@ Docker Engine
 ```
 
 ---
+# Server vs. Process
 
+Server: The software installed on the system that provides a specific service.
+
+Process: An instance of a program currently running under the operating system.
+
+For example, installing mariadb-server provides the MariaDB server software, but it does not necessarily start it. Executing mariadbd starts the MariaDB process, allowing the server to operate and handle database requests.
+---
 # PID 1 and `exec`
 
 A container should have its main application running as PID 1.
