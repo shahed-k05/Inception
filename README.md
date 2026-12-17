@@ -312,7 +312,6 @@ Docker Engine
 ```
 
 ---
-
 # Server vs. Process
 
 Server: The software installed on the system that provides a specific service.
@@ -322,7 +321,6 @@ Process: An instance of a program currently running under the operating system.
 For example, installing mariadb-server provides the MariaDB server software, but it does not necessarily start it. Executing mariadbd starts the MariaDB process, allowing the server to operate and handle database requests.
 
 ---
-
 # PID 1 and `exec`
 
 A container should have its main application running as PID 1.
@@ -368,7 +366,6 @@ to keep containers running.
 ---
 
 # MariaDB
-
 ## MariaDB vs MySQL
 
 MariaDB is a fork of MySQL.
@@ -376,6 +373,89 @@ MariaDB is a fork of MySQL.
 Both are relational database management systems and use SQL.
 
 MariaDB is used in this project as the database backend for WordPress.
+
+## MariaDB Server, Client, and Administration Tools
+
+MariaDB provides different tools that work together to run, access, and manage databases. Each tool has a specific role.
+
+### 1. MariaDB Server (`mariadbd`)
+
+`mariadbd` is the MariaDB database server daemon. It is responsible for:
+
+- Managing databases and tables.
+- Processing SQL queries.
+- Handling database connections.
+- Reading and writing database files.
+- Managing database users and permissions.
+
+In this project, `mariadbd` runs inside the MariaDB container and listens for database connections on port `3306`.
+
+### 2. MariaDB Client Package (`mariadb-client`)
+
+`mariadb-client` is a package that provides command-line utilities for connecting to and interacting with a MariaDB server.
+
+It does not run the database server itself. Instead, it provides client tools such as:
+
+- `mariadb`: Executes SQL statements.
+- `mariadb-admin`: Performs administrative operations and checks server status.
+
+### 3. MariaDB Administration Tools
+
+**`mariadb` — SQL Client**
+
+The `mariadb` command connects to a MariaDB server and executes SQL statements. It supports interactive sessions and executing SQL scripts.
+
+Example:
+
+```bash
+mariadb -u root -p
+```
+
+In this project, it is used by the initialization script to configure the root password, create the WordPress database and user, and grant database privileges.
+
+**`mariadb-admin` — Administration Client**
+
+`mariadb-admin` is used to perform administrative operations and check the server status.
+
+Common commands include:
+
+| Command | Description |
+|---|---|
+| `ping` | Checks whether the server responds. |
+| `status` | Displays server status information. |
+| `version` | Displays the server version. |
+| `processlist` | Displays active server processes. |
+| `variables` | Displays server system variables. |
+| `shutdown` | Requests a server shutdown. |
+
+In this project, it checks whether the temporary MariaDB server is ready before the initialization script executes SQL commands.
+
+Example:
+
+```bash
+mariadb-admin --socket=/run/mysqld/mysqld.sock --wait=30 ping --silent
+```
+
+The `--wait=30` option allows the client to wait up to 30 seconds for the server to become available.
+
+### 4. How They Work Together in Inception
+
+These components have different responsibilities:
+
+- `mariadbd` runs and manages the database server.
+- `mariadb-client` provides the command-line utilities.
+- `mariadb` executes SQL statements against the server.
+- `mariadb-admin` checks and performs administrative operations.
+
+During initialization:
+
+1. The initialization script starts a temporary MariaDB server instance.
+2. `mariadb-admin` checks whether the server is ready.
+3. `mariadb` connects through the Unix socket and executes the initialization SQL commands.
+4. The temporary server is stopped.
+5. The final MariaDB server process is started.
+
+This separation allows the database to be initialized before the main server starts accepting application connections.
 
 ## Why remove `/var/lib/mysql` during the image build?
 
