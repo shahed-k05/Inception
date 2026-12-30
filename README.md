@@ -135,6 +135,10 @@ It can:
 - Handle HTTPS/TLS
 - Forward application requests to backend services
 
+**NOTE**
+
+HTTP sends data in plain text—usually on port 80—without TLS, whereas HTTPS wraps HTTP in TLS to encrypt traffic (typically on port 443), verify the server's identity via certificates, and protect against tampering.
+
 ## Web Server vs Reverse Proxy
 
 A web server directly handles HTTP requests and serves content.
